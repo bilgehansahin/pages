@@ -8,10 +8,12 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Sora:wght@600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#eef1fb,#0d1330);--panel:light-dark(#ffffff,#161e45);--ink:light-dark(#121a3a,#e8ecff);--mute:light-dark(#5a6386,#9aa3cc);--line:light-dark(#d6dcf2,#2a3468);--cob:light-dark(#2f4bd8,#6f86ff);--cobs:light-dark(#dfe5ff,#222d66);--acc:#ff5a4f;--ok:light-dark(#1d7a52,#5fd39b)}
+:root{color-scheme:light dark;--bg:#eef1fb;--panel:#ffffff;--ink:#121a3a;--mute:#5a6386;--line:#d6dcf2;--cob:#2f4bd8;--cobs:#dfe5ff;--acc:#ff5a4f;--ok:#1d7a52}
+@media (prefers-color-scheme:dark){:root{--bg:#0d1330;--panel:#161e45;--ink:#e8ecff;--mute:#9aa3cc;--line:#2a3468;--cob:#6f86ff;--cobs:#222d66;--ok:#5fd39b}}
+@supports (color:light-dark(#000,#fff)){:root{--bg:light-dark(#eef1fb,#0d1330);--panel:light-dark(#ffffff,#161e45);--ink:light-dark(#121a3a,#e8ecff);--mute:light-dark(#5a6386,#9aa3cc);--line:light-dark(#d6dcf2,#2a3468);--cob:light-dark(#2f4bd8,#6f86ff);--cobs:light-dark(#dfe5ff,#222d66);--ok:light-dark(#1d7a52,#5fd39b)}}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:hidden;overflow-x:clip}
 h1,h2{font-family:Sora,Inter,sans-serif;line-height:1.05;text-wrap:balance;margin:0}
 code,textarea,.mono{font-family:"JetBrains Mono",ui-monospace,monospace}
 .wrap{max-width:1240px;margin:0 auto;padding:0 max(4vw,16px)}
@@ -231,24 +233,42 @@ function draw(){
 const ro=new ResizeObserver(draw);ro.observe(svg);
 
 function stop(){playing.forEach(o=>{try{o.stop()}catch(e){}});playing=[]}
-function play(notes,b){
-  stop();
-  try{ctx=ctx||new (window.AudioContext||window.webkitAudioContext)();ctx.resume()}catch(e){$('err').textContent='Audio is not available in this browser.';return}
+let unlockEl=null;
+function silentWav(){const n=800,b=new ArrayBuffer(44+n*2),v=new DataView(b),w=(o,s)=>{for(let i=0;i<s.length;i++)v.setUint8(o+i,s.charCodeAt(i))};
+  w(0,'RIFF');v.setUint32(4,36+n*2,true);w(8,'WAVE');w(12,'fmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);
+  v.setUint32(24,8000,true);v.setUint32(28,16000,true);v.setUint16(32,2,true);v.setUint16(34,16,true);w(36,'data');v.setUint32(40,n*2,true);
+  return URL.createObjectURL(new Blob([b],{type:'audio/wav'}))}
+// iPhone/iPad Safari mutes Web Audio when the ring/silent switch is on. Playing an HTML <audio>
+// element (silent) during the tap moves the page to the "playback" audio session, which ignores the switch.
+function unlock(){
+  try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch(e){}
+  try{if(!unlockEl){unlockEl=new Audio(silentWav());unlockEl.loop=true;unlockEl.setAttribute('playsinline','')}const p=unlockEl.play();if(p&&p.catch)p.catch(()=>{})}catch(e){}
+}
+async function play(notes,b){
+  stop();unlock();
+  try{
+    ctx=ctx||new (window.AudioContext||window.webkitAudioContext)();
+    if(ctx.state!=='running')await ctx.resume();
+  }catch(e){$('err').textContent='Audio could not start in this browser.';return}
+  if(ctx.state!=='running'){$('err').textContent='The browser blocked audio. Tap Play again.';return}
+  $('err').textContent='';
   const whole=240/b,vol=(+$('vol').value/100)*0.25;let t=ctx.currentTime+0.05,prev=null;
   for(const n of notes){
     let d=whole/n.dur;if(n.dot)d*=1.5;
     if(!n.p&&!(n.o<4||n.o>7)){
       const f=440*Math.pow(2,(n.midi-57)/12);let st0=t;if(prev===n.midi){st0+=0.01}
       const o=ctx.createOscillator(),g=ctx.createGain();o.type='square';o.frequency.value=f;
-      g.gain.setValueAtTime(0,st0);g.gain.linearRampToValueAtTime(vol,st0+0.004);g.gain.setValueAtTime(vol,t+d-0.006);g.gain.linearRampToValueAtTime(0,t+d);
-      o.connect(g).connect(ctx.destination);o.start(st0);o.stop(t+d+0.01);playing.push(o);prev=n.midi;
+      const hold=Math.max(st0+0.005,t+d-0.006);
+      g.gain.setValueAtTime(0,st0);g.gain.linearRampToValueAtTime(vol,st0+0.004);g.gain.setValueAtTime(vol,hold);g.gain.linearRampToValueAtTime(0,Math.max(hold+0.001,t+d));
+      o.connect(g);g.connect(ctx.destination);o.start(st0);o.stop(t+d+0.01);playing.push(o);prev=n.midi;
     }else prev=null;
     t+=d;
   }
+  clearTimeout(play.tm);play.tm=setTimeout(()=>{try{unlockEl&&unlockEl.pause()}catch(e){}},(t-ctx.currentTime)*1000+400);
 }
 $('pr').onclick=()=>{if(result)play(result.notes,result.b)};
 $('po').onclick=()=>{if(parsed)play(parsed.notes,parsed.set.b)};
-$('stop').onclick=stop;
+$('stop').onclick=()=>{stop();try{unlockEl&&unlockEl.pause()}catch(e){}};
 $('copy').onclick=async()=>{if(!result)return;try{await navigator.clipboard.writeText(result.str);$('copy').textContent='Copied'}catch(e){const r=document.createRange();r.selectNodeContents($('out'));const s=getSelection();s.removeAllRanges();s.addRange(r);$('copy').textContent='Selected, press ⌘C'}setTimeout(()=>$('copy').textContent='Copy',1800)};
 $('src').oninput=()=>{$('bpm').value='';render()};
 $('sh').oninput=e=>{st.shift=+e.target.value;render()};
