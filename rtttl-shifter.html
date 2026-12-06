@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>RTTTL Note Shifter</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#eef1fb,#0d1330);--panel:light-dark(#ffffff,#161e45);--ink:light-dark(#121a3a,#e8ecff);--mute:light-dark(#5a6386,#9aa3cc);--line:light-dark(#d6dcf2,#2a3468);--cob:light-dark(#2f4bd8,#6f86ff);--cobs:light-dark(#dfe5ff,#222d66);--acc:#ff5a4f;--ok:light-dark(#1d7a52,#5fd39b)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:Sora,Inter,sans-serif;line-height:1.05;text-wrap:balance;margin:0}
+code,textarea,.mono{font-family:"JetBrains Mono",ui-monospace,monospace}
+.wrap{max-width:1240px;margin:0 auto;padding:0 max(4vw,16px)}
+button,select,input,textarea{font:inherit;color:inherit}
+button{min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--panel);cursor:pointer;font-weight:600}
+button.pri{background:var(--cob);border-color:var(--cob);color:#fff}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--cob);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+.top{background:var(--cob);color:#fff;padding:clamp(22px,3vw,40px) 0 clamp(18px,2.5vw,28px)}
+.top h1{font-size:clamp(30px,4.2vw,46px)}
+.top p{margin:8px 0 0;max-width:62ch;opacity:.9}
+
+.rollband{background:var(--cob);padding-bottom:clamp(20px,3vw,36px)}
+.roll{background:var(--panel);border-radius:16px;padding:14px 14px 10px;box-shadow:0 10px 30px #0003}
+.fig{position:relative;height:clamp(240px,34vw,360px)}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.legend{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:13px;color:var(--mute);padding:8px 4px 0}
+.legend i{display:inline-block;width:14px;height:8px;border-radius:3px;margin-right:6px;vertical-align:middle}
+
+.main{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:clamp(16px,2.5vw,28px);padding:clamp(22px,3vw,40px) 0}
+@media(max-width:760px){.main{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:clamp(16px,2vw,24px)}
+.card h2{font-size:20px;margin-bottom:12px}
+label{font-weight:600;font-size:14px;display:block;margin-bottom:6px}
+.hint{font-size:13px;color:var(--mute);margin:6px 0 0}
+textarea{width:100%;min-height:110px;padding:12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);font-size:14px;resize:vertical;overflow-wrap:anywhere}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:12px}
+.err{color:var(--acc);font-size:14px;margin:8px 0 0;min-height:1em}
+.ctl{margin-top:18px}
+.shift{display:flex;align-items:center;gap:12px}
+.shift input[type=range]{flex:1;accent-color:var(--cob);height:44px}
+.big{font:700 clamp(30px,4vw,40px)/1 Sora,sans-serif;min-width:3.2ch;text-align:right;font-variant-numeric:tabular-nums}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.seg button{border:0;border-radius:0;min-height:40px;font-weight:500;font-size:14px}
+.seg button[aria-pressed=true]{background:var(--cob);color:#fff}
+.oct{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+select,input[type=number]{width:100%;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--bg);padding:0 10px;font-size:16px}
+.chk{display:flex;gap:10px;align-items:flex-start;font-weight:500;font-size:15px;margin-top:12px}
+.chk input{width:20px;height:20px;margin-top:2px;accent-color:var(--cob)}
+
+.res pre{margin:0;padding:12px;border-radius:10px;background:var(--bg);border:1px solid var(--line);white-space:pre-wrap;overflow-wrap:anywhere;font-size:14px}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:14px 0}
+.stat{border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.stat b{display:block;font:700 22px/1.1 Sora,sans-serif;white-space:nowrap}
+.stat span{font-size:13px;color:var(--mute)}
+.bad{color:var(--acc)}.good{color:var(--ok)}
+.vol{display:flex;align-items:center;gap:10px;margin-top:14px;font-size:14px}
+.vol input{flex:1;accent-color:var(--cob);height:44px}
+</style>
+</head>
+<body>
+
+<header class="top"><div class="wrap">
+<h1>RTTTL note shifter</h1>
+<p>Paste a ringtone string, slide it up or down, and keep every note inside the octaves your piezo buzzer can play. Listen here before loading it onto your device.</p>
+</div></header>
+
+<section class="rollband"><div class="wrap"><div class="roll">
+<div class="fig" id="fig"><svg id="svg" role="img" aria-label="Piano roll of the original and shifted notes"></svg></div>
+<div class="legend"><span><i style="background:var(--cobs);border:1px solid var(--cob)"></i>Playable octaves</span><span><i style="background:var(--line)"></i>Original</span><span><i style="background:var(--cob)"></i>Result</span><span><i style="background:var(--acc)"></i>Out of range</span></div>
+</div></div></section>
+
+<main class="wrap main">
+<div class="card">
+<h2>Your tune</h2>
+<label for="src">RTTTL string</label>
+<textarea id="src" spellcheck="false"></textarea>
+<p class="hint">Format: <code>name:d=8,o=6,b=180:notes</code>. The starting tune is a short sample chime.</p>
+<p class="err" id="err" role="status"></p>
+
+<div class="ctl">
+<label for="sh">Shift</label>
+<div class="row" style="margin-top:0"><div class="seg" role="group" aria-label="Shift unit">
+<button id="uN" aria-pressed="true">Notes (8 = octave)</button><button id="uS" aria-pressed="false">Semitones (12 = octave)</button></div></div>
+<div class="shift" style="margin-top:8px"><button id="dn" aria-label="Shift down one">−</button><input id="sh" type="range"><button id="up" aria-label="Shift up one">+</button><span class="big" id="shv">0</span></div>
+<p class="hint" id="shh"></p>
+</div>
+
+<div class="ctl">
+<div class="oct">
+<div><label for="lo">Lowest octave</label><select id="lo"></select></div>
+<div><label for="hi">Highest octave</label><select id="hi"></select></div>
+</div>
+<label class="chk"><input type="checkbox" id="fold" checked><span>Fit into range: move any note outside it up or down by whole octaves</span></label>
+<div class="row"><button id="auto">Auto-pick octave</button></div>
+<p class="hint">Standard RTTTL piezo buzzers play octaves 4 to 7. Lower octaves sound softer and mellower on a piezo.</p>
+</div>
+
+<div class="ctl oct">
+<div><label for="bpm">Tempo (b=)</label><input type="number" id="bpm" min="4" max="900" step="5"></div>
+<div><label for="win">Warning length (s)</label><input type="number" id="win" min="1" max="30" step="0.5" value="3"></div>
+</div>
+</div>
+
+<div class="card res">
+<h2>Result</h2>
+<pre id="out" class="mono" aria-live="polite"></pre>
+<div class="row"><button class="pri" id="copy">Copy</button><button id="pr">▶ Play result</button><button id="po">▶ Play original</button><button id="stop">Stop</button></div>
+<div class="stats">
+<div class="stat"><b id="len">0 s</b><span id="lenh">Length</span></div>
+<div class="stat"><b id="rng">–</b><span>Octaves used</span></div>
+<div class="stat"><b id="oor">0</b><span>Notes moved to fit</span></div>
+</div>
+<p class="hint" id="note"></p>
+<div class="vol"><label for="vol" style="margin:0">Preview volume</label><input id="vol" type="range" min="0" max="100" value="35"></div>
+<p class="hint">The preview is a square wave, close to how a piezo buzzer sounds. Real buzzers are brightest around octaves 6 and 7.</p>
+</div>
+</main>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const L='cdefgab', ST=[0,2,4,5,7,9,11], SH=['c','c#','d','d#','e','f','f#','g','g#','a','a#','b'];
+const SAMPLE='Chime:d=8,o=6,b=160:c,e,g,4c7,p,g,2c7';
+const st={unit:'N',shift:0,lo:4,hi:7,fold:true};
+let parsed=null,result=null,ctx=null,playing=[];
+const save=()=>{try{localStorage.setItem('rtttlShift',JSON.stringify({src:$('src').value,...st,bpm:$('bpm').value,win:$('win').value,vol:$('vol').value}))}catch(e){}};
+
+for(const id of ['lo','hi'])$(id).innerHTML=[3,4,5,6,7,8].map(o=>`<option value="${o}">${o}${o<4||o>7?' (buzzer can’t play)':''}</option>`).join('');
+
+function parse(s){
+  s=s.trim().replace(/\s+/g,'');const p=s.split(':');
+  if(p.length<3)throw new Error('Needs three parts: name:settings:notes');
+  const name=p[0]||'tune',set={d:4,o:6,b:63};
+  for(const kv of p[1].split(',')){const m=kv.match(/^([dob])=(\d+)$/i);if(m)set[m[1].toLowerCase()]=+m[2];else if(kv)throw new Error('Unknown setting “'+kv+'”')}
+  const notes=[];
+  for(const t of p.slice(2).join(':').split(',')){
+    if(!t)continue;
+    const m=t.toLowerCase().match(/^(\d+)?([a-gp])(#?)(\.?)(\d)?(\.?)$/);
+    if(!m)throw new Error('Can’t read note “'+t+'”');
+    const n={dur:m[1]?+m[1]:set.d,dot:!!(m[4]||m[6]),p:m[2]==='p'};
+    if(!n.p){n.l=L.indexOf(m[2]);n.sh=!!m[3];n.o=m[5]?+m[5]:set.o;n.midi=n.o*12+ST[n.l]+(n.sh?1:0)}
+    notes.push(n);
+  }
+  if(!notes.length)throw new Error('No notes found');
+  return {name,set,notes};
+}
+const fromMidi=m=>{const o=Math.floor(m/12),i=((m%12)+12)%12,nm=SH[i];return {o,l:L.indexOf(nm[0]),sh:nm.length>1,midi:m}};
+function shiftNote(n,k){
+  if(n.p)return {...n};
+  if(st.unit==='S')return {...n,...fromMidi(n.midi+k)};
+  const tot=n.o*7+n.l+k,o=Math.floor(tot/7),l=((tot%7)+7)%7;
+  return {...n,...fromMidi(o*12+ST[l]+(n.sh?1:0))};
+}
+const octStep=()=>st.unit==='S'?12:7;
+function compute(){
+  const k=st.shift;let moved=0;
+  const notes=parsed.notes.map(n=>{
+    let r=shiftNote(n,k);
+    if(!r.p&&st.fold){let g=0;while(r.o<st.lo&&g++<9){r={...r,...fromMidi(r.midi+12)};}while(r.o>st.hi&&g++<9){r={...r,...fromMidi(r.midi-12)};}if(r.midi!==shiftNote(n,k).midi)moved++}
+    return r;
+  });
+  const os=notes.filter(n=>!n.p).map(n=>n.o);
+  const cnt={};os.forEach(o=>cnt[o]=(cnt[o]||0)+1);
+  const defO=+Object.keys(cnt).sort((a,b)=>cnt[b]-cnt[a]||a-b)[0]||6;
+  const d=parsed.set.d,b=+$('bpm').value||parsed.set.b;
+  const txt=notes.map(n=>(n.dur!==d?n.dur:'')+(n.p?'p':L[n.l]+(n.sh?'#':'')+(n.o!==defO?n.o:''))+(n.dot?'.':'')).join(',');
+  const whole=240000/b;let ms=0;notes.forEach(n=>{const t=Math.floor(whole/n.dur);ms+=n.dot?t+Math.floor(t/2):t});
+  const out=os.filter(o=>o<4||o>7).length;
+  return {notes,str:`${parsed.name}:d=${d},o=${defO},b=${b}:${txt}`,ms,moved,min:Math.min(...os),max:Math.max(...os),bad:out,b};
+}
+function shiftLabel(k){
+  if(!k)return '0';
+  if(st.unit==='S')return (k>0?'+':'−')+Math.abs(k);
+  return (k>0?'+':'−')+(Math.abs(k)+1);
+}
+const ORD=['','unison','2nd','3rd','4th','5th','6th','7th','octave'];
+function shiftHint(k){
+  if(!k)return 'No shift.';
+  const dir=k>0?'up':'down',a=Math.abs(k);
+  if(st.unit==='S')return `${dir} ${a} semitone${a>1?'s':''}${a%12===0?' ('+a/12+' octave'+(a>12?'s':'')+')':''}. Keeps the exact melody.`;
+  const oc=Math.floor(a/7),r=a%7;
+  const nm=r===0?(oc+' octave'+(oc>1?'s':'')):(oc?oc+' octave'+(oc>1?'s':'')+' and a ':'a ')+ORD[r+1];
+  return `${dir} ${nm}, counting notes like do-re-mi (8 = octave). Steps follow the white keys, so a tune with many sharps can change character slightly; use Semitones to keep it exact.`;
+}
+function render(){
+  $('err').textContent='';
+  try{parsed=parse($('src').value)}catch(e){$('err').textContent=e.message;parsed=null}
+  const lim=st.unit==='S'?36:21;$('sh').min=-lim;$('sh').max=lim;$('sh').value=st.shift;
+  $('shv').textContent=shiftLabel(st.shift);$('shh').textContent=shiftHint(st.shift);
+  $('uN').setAttribute('aria-pressed',st.unit==='N');$('uS').setAttribute('aria-pressed',st.unit==='S');
+  $('lo').value=st.lo;$('hi').value=st.hi;$('fold').checked=st.fold;
+  if(!parsed){$('out').textContent='—';result=null;draw();return}
+  if(!$('bpm').value)$('bpm').value=parsed.set.b;
+  result=compute();
+  $('out').textContent=result.str;
+  const sec=result.ms/1000,win=+$('win').value||0;
+  $('len').textContent=sec.toFixed(1)+' s';
+  const fits=sec<=win;$('len').className=fits?'good':'bad';
+  $('lenh').textContent=fits?`Fits the ${win} s warning`:`Cut off at ${win} s`;
+  $('rng').textContent=result.min===result.max?result.min:result.min+'–'+result.max;
+  $('oor').textContent=result.moved;
+  const msgs=[];
+  if(result.bad)msgs.push(`⚠ ${result.bad} note${result.bad>1?'s are':' is'} outside octaves 4–7, so the buzzer will stop the tune there. Narrow the range or turn on Fit.`);
+  if(result.str.split(':')[0].length>63)msgs.push('⚠ Name is longer than the buzzer allows (63 characters).');
+  if(result.b<4)msgs.push('⚠ Tempo must be at least 4.');
+  $('note').innerHTML='';msgs.forEach(m=>{const p=document.createElement('div');p.className='bad';p.textContent=m;$('note').append(p)});
+  draw();save();
+}
+const svg=$('svg');
+function draw(){
+  const W=svg.clientWidth,H=svg.clientHeight;if(!W)return;
+  if(!parsed||!result){svg.innerHTML=`<text x="${W/2}" y="${H/2}" text-anchor="middle" fill="currentColor" opacity=".5" font-size="14">Paste a tune to see it here</text>`;return}
+  const all=[...parsed.notes,...result.notes].filter(n=>!n.p).map(n=>n.midi);
+  let mn=Math.min(...all,st.lo*12)-1,mx=Math.max(...all,st.hi*12+11)+1;
+  const padL=W<520?30:44,padB=22,pw=W-padL-6,ph=H-padB-6,y=m=>6+ph-(m-mn+1)/(mx-mn+1)*ph,rh=Math.max(2,ph/(mx-mn+1));
+  let t=0;const tm=parsed.notes.map(n=>{const d=(1/n.dur)*(n.dot?1.5:1);const r=[t,d];t+=d;return r});
+  const x=v=>padL+v/t*pw;
+  let s=`<rect x="${padL}" y="${y(st.hi*12+11)}" width="${pw}" height="${y(st.lo*12)-y(st.hi*12+11)+rh}" fill="var(--cobs)" rx="6"/>`;
+  for(let o=Math.ceil(mn/12);o*12<=mx;o++){const yy=y(o*12)+rh;s+=`<line x1="${padL}" x2="${W-6}" y1="${yy}" y2="${yy}" stroke="var(--line)"/><text x="${padL-8}" y="${yy-3}" text-anchor="end" font-size="12" fill="var(--mute)">C${o}</text>`}
+  parsed.notes.forEach((n,i)=>{if(n.p)return;const[a,d]=tm[i];s+=`<rect x="${x(a)+1}" y="${y(n.midi)}" width="${Math.max(2,x(a+d)-x(a)-2)}" height="${rh}" rx="2" fill="var(--line)"/>`});
+  result.notes.forEach((n,i)=>{if(n.p)return;const[a,d]=tm[i];const bad=n.o<4||n.o>7;s+=`<rect x="${x(a)+1}" y="${y(n.midi)}" width="${Math.max(2,x(a+d)-x(a)-2)}" height="${rh}" rx="2" fill="${bad?'var(--acc)':'var(--cob)'}"/>`});
+  s+=`<text x="${padL}" y="${H-5}" font-size="12" fill="var(--mute)">start</text><text x="${W-6}" y="${H-5}" text-anchor="end" font-size="12" fill="var(--mute)">${(result.ms/1000).toFixed(1)} s</text>`;
+  svg.innerHTML=s;
+}
+const ro=new ResizeObserver(draw);ro.observe(svg);
+
+function stop(){playing.forEach(o=>{try{o.stop()}catch(e){}});playing=[]}
+function play(notes,b){
+  stop();
+  try{ctx=ctx||new (window.AudioContext||window.webkitAudioContext)();ctx.resume()}catch(e){$('err').textContent='Audio is not available in this browser.';return}
+  const whole=240/b,vol=(+$('vol').value/100)*0.25;let t=ctx.currentTime+0.05,prev=null;
+  for(const n of notes){
+    let d=whole/n.dur;if(n.dot)d*=1.5;
+    if(!n.p&&!(n.o<4||n.o>7)){
+      const f=440*Math.pow(2,(n.midi-57)/12);let st0=t;if(prev===n.midi){st0+=0.01}
+      const o=ctx.createOscillator(),g=ctx.createGain();o.type='square';o.frequency.value=f;
+      g.gain.setValueAtTime(0,st0);g.gain.linearRampToValueAtTime(vol,st0+0.004);g.gain.setValueAtTime(vol,t+d-0.006);g.gain.linearRampToValueAtTime(0,t+d);
+      o.connect(g).connect(ctx.destination);o.start(st0);o.stop(t+d+0.01);playing.push(o);prev=n.midi;
+    }else prev=null;
+    t+=d;
+  }
+}
+$('pr').onclick=()=>{if(result)play(result.notes,result.b)};
+$('po').onclick=()=>{if(parsed)play(parsed.notes,parsed.set.b)};
+$('stop').onclick=stop;
+$('copy').onclick=async()=>{if(!result)return;try{await navigator.clipboard.writeText(result.str);$('copy').textContent='Copied'}catch(e){const r=document.createRange();r.selectNodeContents($('out'));const s=getSelection();s.removeAllRanges();s.addRange(r);$('copy').textContent='Selected, press ⌘C'}setTimeout(()=>$('copy').textContent='Copy',1800)};
+$('src').oninput=()=>{$('bpm').value='';render()};
+$('sh').oninput=e=>{st.shift=+e.target.value;render()};
+$('dn').onclick=()=>{st.shift=Math.max(+$('sh').min,st.shift-1);render()};
+$('up').onclick=()=>{st.shift=Math.min(+$('sh').max,st.shift+1);render()};
+const setUnit=u=>{if(st.unit===u)return;st.shift=u==='S'?Math.round(st.shift*12/7):Math.round(st.shift*7/12);st.unit=u;render()};
+$('uN').onclick=()=>setUnit('N');$('uS').onclick=()=>setUnit('S');
+$('lo').onchange=e=>{st.lo=+e.target.value;if(st.hi<st.lo)st.hi=st.lo;render()};
+$('hi').onchange=e=>{st.hi=+e.target.value;if(st.lo>st.hi)st.lo=st.hi;render()};
+$('fold').onchange=e=>{st.fold=e.target.checked;render()};
+$('bpm').oninput=render;$('win').oninput=render;$('vol').oninput=save;
+$('auto').onclick=()=>{
+  if(!parsed)return;const base=st.shift,fold=st.fold;st.fold=false;let best=null;
+  for(let k=-4;k<=4;k++){st.shift=base+k*octStep();const r=compute();const out=r.notes.filter(n=>!n.p&&(n.o<st.lo||n.o>st.hi)).length;if(!best||out<best.out||(out===best.out&&Math.abs(k)<Math.abs(best.k)))best={k,out}}
+  st.fold=fold;st.shift=Math.max(+$('sh').min,Math.min(+$('sh').max,base+best.k*octStep()));render();
+};
+let saved=null;try{saved=JSON.parse(localStorage.getItem('rtttlShift'))}catch(e){}
+if(saved){Object.assign(st,{unit:saved.unit||'N',shift:saved.shift||0,lo:saved.lo||4,hi:saved.hi||7,fold:saved.fold!==false});$('src').value=saved.src||SAMPLE;$('bpm').value=saved.bpm||'';$('win').value=saved.win||3;$('vol').value=saved.vol||35}
+else $('src').value=SAMPLE;
+render();
+}
+</script>
+</body>
+</html>
+```[cite: 1]
